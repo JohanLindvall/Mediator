@@ -1637,10 +1637,11 @@ func (l *Library) buildQuery(q Query, version int64) *queryResult {
 		}
 	}
 	slices.SortFunc(entries, order)
-	// Within each literal group, rank names, then cards, then matches further
-	// away; each tie retains the selected sort. Apply relevance before paging.
-	rankByHit(entries, words, func(e sortEntry) (string, int32, int32) { return e.it.lower, e.it.nameEnd, e.it.cardEnd }, nil)
-	rankByLiteral(entries, q.Search, func(e sortEntry, q literalQuery) int { return q.rank(e.it.literal) })
+	// Literal answers keep the selected sort; only token-only answers need
+	// name/card relevance. Apply relevance before paging.
+	rankBySearch(entries, q.Search, words,
+		func(e sortEntry, q literalQuery) int { return q.rank(e.it.literal) },
+		func(e sortEntry) (string, int32, int32) { return e.it.lower, e.it.nameEnd, e.it.cardEnd }, nil)
 	l.mu.RUnlock()
 
 	items := make([]*Item, len(entries))

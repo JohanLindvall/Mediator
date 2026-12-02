@@ -558,9 +558,7 @@ func (l *Library) SearchSeries(search, sortKey string, desc bool, paths PathFilt
 		func(a, b *Series) int { return compareSeries(a, b, sortKey) },
 		func(s *Series) string { return s.sortName },
 		func(s *Series) string { return s.ID })
-	rankByHit(out, words, func(s *Series) (string, int32, int32) { return s.lower, s.nameEnd, s.cardEnd },
-		byEpisode(words))
-	rankByLiteral(out, search, func(s *Series, q literalQuery) int {
+	rankBySearch(out, search, words, func(s *Series, q literalQuery) int {
 		best := q.rank(s.literal)
 		for _, e := range s.eps {
 			best = min(best, q.rank(e.literal))
@@ -569,11 +567,11 @@ func (l *Library) SearchSeries(search, sortKey string, desc bool, paths PathFilt
 			}
 		}
 		return best
-	})
+	}, func(s *Series) (string, int32, int32) { return s.lower, s.nameEnd, s.cardEnd }, byEpisode(words))
 	return out
 }
 
-// byEpisode answers rankByHit for a show its episodes found, its name not:
+// byEpisode answers rankBySearch for a show its episodes found, its name not:
 // how many words the best episode holding every word has only inside longer
 // words.
 func byEpisode(words []string) func(*Series) (int, bool) {

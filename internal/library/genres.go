@@ -195,8 +195,9 @@ func (l *Library) SearchGenres(search, sortKey string, desc bool, paths PathFilt
 		func(a, b *Genre) int { return compareGenres(a, b, sortKey) },
 		func(g *Genre) string { return g.sortName },
 		func(g *Genre) string { return g.ID })
-	rankByHit(out, words, func(g *Genre) (string, int32, int32) { return g.lower, g.nameEnd, g.cardEnd }, nil)
-	rankByLiteral(out, search, func(g *Genre, q literalQuery) int { return q.rank(g.literal) })
+	rankBySearch(out, search, words,
+		func(g *Genre, q literalQuery) int { return q.rank(g.literal) },
+		func(g *Genre) (string, int32, int32) { return g.lower, g.nameEnd, g.cardEnd }, nil)
 	return out
 }
 

@@ -52,7 +52,7 @@ func matchWords(text string, words []string) bool {
 }
 
 // How directly something answers a search, best first. A listing is ordered
-// within each literal group by its tier: what the search names comes first,
+// among token-only matches by its tier: what the search names comes first,
 // then what holds every word in its name — the title in the file listing, the
 // release's title among releases, the performer's name among performers, the
 // genre's among genres — then what shows every word anywhere on its card,
@@ -61,7 +61,7 @@ func matchWords(text string, words []string) bool {
 // episode of a show, the folder a file is kept in — none of which the card
 // shows.
 //
-// Within a tier a whole word beats part of one: a search for "gorse" lists a
+// Within a token-only tier a whole word beats part of one: "gorse!" lists a
 // card reading "Gorse" before one reading "Gorseland", each tier running by
 // how many of the search's words were found only inside longer words, none
 // first. A whole word never lifts a thing out of its tier: every file under a
@@ -193,25 +193,36 @@ func rankBy[T any](out []T, rank func(T) int) {
 	copy(out, ranked)
 }
 
-// rankByHit is rankBy for a search: nothing moves without one. through
+// rankBySearch stops at the first matching alternative: exact literal,
+// folded literal, then word relevance. Literal matches retain the selected
+// sort without consulting name/card or whole-word alternatives. through
 // answers, in a view that finds things through their members as well — a
 // release through a track, a performer through a release, a show through an
 // episode — for a thing its own text did not find: it ranks as found further
 // away, by how many words the member's answer holds only inside longer words.
 // nil where nothing is found that way.
-func rankByHit[T any](out []T, words []string, text func(T) (string, int32, int32), through func(T) (int, bool)) {
-	if len(words) == 0 {
+func rankBySearch[T any](out []T, query string, words []string, literal func(T, literalQuery) int, text func(T) (string, int32, int32), through func(T) (int, bool)) {
+	q := newLiteralQuery(query)
+	if q.exact == "" && len(words) == 0 {
 		return
 	}
 	h := newHits(words)
 	rankBy(out, func(x T) int {
+		if q.exact != "" {
+			if rank := literal(x, q); rank != literalMiss {
+				return rank
+			}
+		}
+		if len(words) == 0 {
+			return literalMiss
+		}
 		if through != nil {
 			if partial, ok := through(x); ok {
-				return h.at(hitBeyond, partial)
+				return literalMiss + h.at(hitBeyond, partial)
 			}
 		}
 		t, nameEnd, cardEnd := text(x)
-		return h.rank(t, nameEnd, cardEnd)
+		return literalMiss + h.rank(t, nameEnd, cardEnd)
 	})
 }
 
@@ -254,16 +265,4 @@ func (q literalQuery) rank(text literalText) int {
 		return literalFolded
 	}
 	return literalMiss
-}
-
-// rankByLiteral is the outermost relevance order: the complete query as
-// written, then ignoring case, then token-only answers. The stable pass
-// retains name/card tiers, word completeness and the selected sort inside
-// each group. Empty queries leave the selected sort alone.
-func rankByLiteral[T any](out []T, query string, rank func(T, literalQuery) int) {
-	q := newLiteralQuery(query)
-	if q.exact == "" {
-		return
-	}
-	rankBy(out, func(x T) int { return rank(x, q) })
 }

@@ -87,10 +87,107 @@ func TestLiteralCaseOutranksWordRelevance(t *testing.T) {
 	for _, it := range l.List(Query{Search: "gorse", Sort: "mtime"}).Items {
 		got = append(got, it.Title)
 	}
-	// Both literal spellings precede the folded one; among them the whole
-	// name still beats a substring, regardless of the requested time order.
-	if want := []string{"gorse", "Hillgorse", "Gorse"}; !slices.Equal(got, want) {
+	// Both literal spellings precede the folded one; within their group,
+	// the requested time order decides, even for a substring.
+	if want := []string{"Hillgorse", "gorse", "Gorse"}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestLiteralDirectoryMatchKeepsSelectedSort(t *testing.T) {
+	l := quietLib("/library")
+	for i, name := range []string{"video", "foobar"} {
+		l.upsert("/library/foobar/"+name+".mp4", KindVideo, 10, time.Unix(int64(i+1), 0), fileKey{}, false)
+	}
+	for _, query := range []string{"foobar", "FOOBAR"} {
+		for _, sort := range []string{"name", "mtime"} {
+			for _, desc := range []bool{false, true} {
+				q := Query{Sort: sort, Desc: desc}
+				want := l.List(q).Items
+				q.Search = query
+				got := l.List(q)
+				if got.Total != len(want) {
+					t.Fatalf("%q: total %d, want %d", query, got.Total, len(want))
+				}
+				for i, it := range got.Items {
+					if it.ID != want[i].ID {
+						t.Errorf("%q sort=%s desc=%v: item %d is %q, want %q", query, sort, desc, i, it.Name, want[i].Name)
+					}
+				}
+				q.Offset, q.Limit = 1, 1
+				if page := l.List(q); len(page.Items) != 1 || page.Items[0].ID != want[1].ID {
+					t.Errorf("%q sort=%s desc=%v: page changed the selected order", query, sort, desc)
+				}
+			}
+		}
+	}
+}
+
+func TestLiteralCollectionsKeepSelectedSort(t *testing.T) {
+	l := quietLib("/library")
+	for i, name := range []string{"foobar", "video"} {
+		path := "/library/foobar/" + name + "/track.mp3"
+		l.upsert(path, KindAudio, 10, time.Unix(int64(i+1), 0), fileKey{}, false)
+		// Both genres match literally, one by its own name and the other
+		// through its performer. The path supplies the other views' matches.
+		artist := name
+		if name != "foobar" {
+			artist += " foobar"
+		}
+		l.setMeta(PathID(path), tagMeta{artist: artist, album: name, genre: name}, 1000)
+		for ep := 1; ep <= 2; ep++ {
+			path := fmt.Sprintf("/library/foobar/%s.S01E%02d.mp4", name, ep)
+			l.upsert(path, KindVideo, 10, time.Unix(int64(i+1), 0), fileKey{}, false)
+		}
+	}
+	for _, query := range []string{"foobar", "FOOBAR"} {
+		for _, desc := range []bool{false, true} {
+			for _, view := range []struct {
+				name string
+				list func(string) []string
+			}{
+				{"albums", func(q string) []string {
+					var names []string
+					for _, a := range l.SearchAlbums(AlbumQuery{Search: q, Sort: "name", Desc: desc}) {
+						names = append(names, a.Name)
+					}
+					return names
+				}},
+				{"artists", func(q string) []string {
+					var names []string
+					for _, a := range l.SearchArtists(q, "name", desc, PathFilter{}) {
+						names = append(names, a.Name)
+					}
+					return names
+				}},
+				{"genres", func(q string) []string {
+					var names []string
+					for _, g := range l.SearchGenres(q, "name", desc, PathFilter{}) {
+						names = append(names, g.Name)
+					}
+					return names
+				}},
+				{"folders", func(q string) []string {
+					var names []string
+					for _, f := range l.SearchFolders(Query{Search: q, Kind: KindAudio, Sort: "name", Desc: desc}) {
+						names = append(names, f.Name)
+					}
+					return names
+				}},
+				{"series", func(q string) []string {
+					var names []string
+					for _, s := range l.SearchSeries(q, "name", desc, PathFilter{}) {
+						names = append(names, s.Name)
+					}
+					return names
+				}},
+			} {
+				want, got := view.list(""), view.list(query)
+				if len(want) != 2 || !slices.Equal(got, want) {
+					t.Errorf("%s %q desc=%v: got %v, want %v (two collections)", view.name, query, desc, got, want)
+				}
+			}
+		}
 	}
 }
 

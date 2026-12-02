@@ -198,7 +198,7 @@ func (l *Library) artistsFor(paths PathFilter) []*Artist {
 // a song's title, so the performer of a song a search finds is found with
 // it, and drilling into them from its card lists the release it is on.
 //
-// byRelease, where given, is filled for rankByHit: for each performer, the
+// byRelease, where given, is filled for rankBySearch: for each performer, the
 // fewest words any of those releases holds only inside longer words — in
 // the release's own text, or the track that found it.
 func (l *Library) performersAnswering(paths PathFilter, words []string, byRelease map[string]int) map[string]bool {
@@ -257,10 +257,9 @@ func (l *Library) SearchArtists(search, sortKey string, desc bool, paths PathFil
 		func(a, b *Artist) int { return compareArtists(a, b, sortKey) },
 		func(a *Artist) string { return a.sortName },
 		func(a *Artist) string { return a.ID })
-	rankByHit(out, words, func(a *Artist) (string, int32, int32) { return a.lower, a.nameEnd, a.cardEnd },
-		func(a *Artist) (int, bool) { p, ok := through[a]; return p, ok })
+	var byArtist map[string]int
 	if literal := newLiteralQuery(search); literal.exact != "" && len(out) > 1 {
-		byArtist := make(map[string]int, len(out))
+		byArtist = make(map[string]int, len(out))
 		for _, a := range out {
 			byArtist[strings.ToLower(a.Name)] = literal.rank(a.literal)
 		}
@@ -276,9 +275,13 @@ func (l *Library) SearchArtists(search, sortKey string, desc bool, paths PathFil
 			key := strings.ToLower(a.Artist)
 			byArtist[key] = min(byArtist[key], rank)
 		}
-		rankByLiteral(out, search, func(a *Artist, _ literalQuery) int {
-			return byArtist[strings.ToLower(a.Name)]
-		})
 	}
+	rankBySearch(out, search, words, func(a *Artist, q literalQuery) int {
+		if rank, ok := byArtist[strings.ToLower(a.Name)]; ok {
+			return rank
+		}
+		return q.rank(a.literal)
+	}, func(a *Artist) (string, int32, int32) { return a.lower, a.nameEnd, a.cardEnd },
+		func(a *Artist) (int, bool) { p, ok := through[a]; return p, ok })
 	return out
 }

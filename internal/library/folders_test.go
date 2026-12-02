@@ -103,8 +103,8 @@ func TestFoldersFilterBeforeGroupingAndChoosingArtwork(t *testing.T) {
 			}
 		}
 	}
-	// Within one case-match group, a named folder beats a member or ancestor.
-	if got := l.SearchFolders(Query{Search: "SHARED", Sort: "name"})[0].Name; got != "Shared" {
+	// When no literal alternative matches, a named folder beats a member or ancestor.
+	if got := l.SearchFolders(Query{Search: "SHARED!", Sort: "name"})[0].Name; got != "Shared" {
 		t.Fatalf("search led with %q instead of the named folder", got)
 	}
 	if got := l.SearchFolders(Query{Search: "shared", Sort: "name"})[0].Name; got != "Other" {

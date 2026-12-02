@@ -65,11 +65,13 @@
     `answering`); tracks are checked only for releases their own text missed.
     Album and artist listings, like-this, chips and queue-all share this;
     genres do not.
-  - **Literal matches lead** (`rankByLiteral`): the complete trimmed query
+  - **Literal matches lead** (`rankBySearch`): the complete trimmed query
     occurring in one original field, with its punctuation, spaces and case,
     comes first; the same substring ignoring case comes second; token-only
-    answers follow. This is the outermost order in all six views, before
-    name/card relevance or whole-word preference. Thus a literal path wins
+    answers follow. Ranking stops at the first matching alternative: both
+    literal groups keep the selected sort without name/card or whole-word
+    tie-breaks. A directory match therefore ranks all files beneath it equally,
+    even when a file repeats the query in its name. Thus a literal path wins
     over a title matching only scattered words, and matching case wins even
     over a whole word with different case. Blank queries do not rank.
     `segmentedText` also builds `literalText`, preserving the original text
@@ -86,8 +88,8 @@
     lock once per pass and respect path restrictions. Performer ranking scans
     members only for matching performers without an exact literal answer;
     unrelated and spoken releases are skipped.
-  - **Within each literal group, results rank by how directly they answer**
-    (`rankByHit`, after every view's sort — items, releases, performers,
+  - **Only token-only results rank by how directly they answer**
+    (`rankBySearch`, after every view's sort — items, releases, performers,
     genres, shows, folders — and so for
     queue-all too): first what the search names, word for word as `tokenize`
     reads words (`hitName`); then what holds every word in that name, in any

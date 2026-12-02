@@ -135,10 +135,9 @@ func (l *Library) SearchFolders(q Query) []*Folder {
 			}
 			return 0
 		}, func(f *Folder) string { return f.nameKey }, func(f *Folder) string { return f.ID })
-	rankByHit(out, words,
+	rankBySearch(out, q.Search, words, func(f *Folder, _ literalQuery) int { return f.literalRank },
 		func(f *Folder) (string, int32, int32) { return f.lower, int32(len(f.lower)), int32(len(f.lower)) },
 		func(f *Folder) (int, bool) { return f.partial, !matchWords(f.lower, words) })
-	rankByLiteral(out, q.Search, func(f *Folder, _ literalQuery) int { return f.literalRank })
 	c.query, c.version, c.watchVer, c.items = q, selected.version, selected.watchVer, out
 	return out
 }

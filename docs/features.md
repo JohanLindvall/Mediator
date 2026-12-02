@@ -1010,17 +1010,22 @@ performers, shows and folder groups inherit this preference from matching
 members the caller can see. Leading and trailing query whitespace is ignored;
 spacing inside a phrase is preserved. These preferences apply before the
 selected sort, in either direction, without hiding the broader word matches.
-Within each of these groups, what a search names comes first — the
+Ranking stops at the first matching alternative. Within either literal
+group, results keep the selected sort: searching for `foobar` treats
+`/foobar/video.mp4` and `/foobar/foobar.mp4` equally, since both already
+match the directory. Repeating the word in a filename gives no extra
+preference. Only for token-only matches, what a search names comes first — the
 performer called that, the release, the track — then whatever holds every
 word in the name the view is about (the track's title in the file listing,
 the release's title among releases, the performer's name among performers,
 the genre's among genres), then whatever shows the words elsewhere on its
 card, so a song titled with them lists before one merely by a performer of
 that name; then what was found a page further in, by a track, a
-release or the folder something is kept in. Within each group a whole word
-beats part of one: "gorse" lists a card reading "Gorse" before one reading
-"Gorseland", and a release found by a track titled with the word before
-one whose track only holds it. Beyond that, each group keeps the order the
+release or the folder something is kept in. Within each token-only tier a
+whole word beats part of one: `gorse!`, when no field contains the exclamation
+mark, lists a card reading "Gorse" before one reading "Gorseland", and a
+release found by a track titled with the word before one whose track only
+holds it. Beyond that, each group keeps the order the
 view is sorted by. Results arrive in place: the listing stays up while
 the next one is fetched and only what differs is redrawn, so typing narrows
 the grid instead of flashing it, and anything the two searches have in

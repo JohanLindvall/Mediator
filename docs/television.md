@@ -23,8 +23,9 @@
     searches episodes too; the card stays whole. The seasons view refetches
     shows when the search changes (`CollectionSource.searched`).
     Literal matches in the show name or any permitted episode rank first,
-    matching case before ignoring case, then the existing word relevance and
-    selected sort apply ([search](names.md#order-and-search)).
+    matching case before ignoring case. Literal groups keep the selected sort;
+    only token-only answers use word relevance before that sort
+    ([search](names.md#order-and-search)).
     Hidden/favourite flags do not affect show counts.
   - **A restriction regroups** (`AllowedSeries`), never filters the cached
     list, so shows, counts, running times and seasons are the reachable ones

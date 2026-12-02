@@ -16,9 +16,10 @@ arrival times, and show total duration only when every member has one. A
 stable member ID selects the representative thumbnail from that same
 permitted selection; its own mtime versions the image, and SVGs use their
 native stream route. Literal search matches (matching case first) rank by
-the best answer in the folder name or any selected member. Within those
-groups, folder-name word hits rank before member word hits, then the selected
-sort decides ties; all views share the [search hierarchy](names.md#order-and-search).
+the best answer in the folder name or any selected member. Literal groups
+keep the selected sort. Only token-only answers rank folder-name word hits
+before member word hits, then the selected sort decides ties; all views share
+the [search hierarchy](names.md#order-and-search).
 
 The result is cached by the full selection and group version, with the watch
 version for watch filters, under its own lock. It never shares the item

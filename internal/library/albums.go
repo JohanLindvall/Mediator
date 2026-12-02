@@ -232,10 +232,10 @@ func (l *Library) SearchAlbums(q AlbumQuery) []*Album {
 		func(a, b *Album) int { return compareAlbums(a, b, sortKey) },
 		func(a *Album) string { return a.sortName },
 		func(a *Album) string { return a.ID })
-	rankByHit(out, words, func(a *Album) (string, int32, int32) { return a.lower, a.nameEnd, a.cardEnd },
-		func(a *Album) (int, bool) { p, ok := byTrack[a]; return p, ok })
 	literal := l.albumLiteralRanks(out, q.Search, q.Paths)
-	rankByLiteral(out, q.Search, func(a *Album, _ literalQuery) int { return literal[a] })
+	rankBySearch(out, q.Search, words, func(a *Album, _ literalQuery) int { return literal[a] },
+		func(a *Album) (string, int32, int32) { return a.lower, a.nameEnd, a.cardEnd },
+		func(a *Album) (int, bool) { p, ok := byTrack[a]; return p, ok })
 	return out
 }
 
@@ -284,7 +284,7 @@ func (l *Library) albumLiteralRanks(albums []*Album, query string, paths PathFil
 // search for a release or a performer costs what it always did; one that
 // finds a song looks through the music's tracks once, under the read lock.
 //
-// byTrack, where given, is filled for rankByHit: for each release found by a
+// byTrack, where given, is filled for rankBySearch: for each release found by a
 // track, how many words the best such track holds only inside longer words.
 // nil leaves it out, and with it the look past the first track that answers.
 func (l *Library) albumsAnswering(albums []*Album, words []string, allowed func(string) bool, byTrack map[*Album]int) []*Album {

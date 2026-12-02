@@ -74,8 +74,8 @@ func TestHitRanks(t *testing.T) {
 	}
 }
 
-// These queries use uniformly mismatched case so every literal answer
-// belongs to the same group; these tests pin the inner word-ranking rules.
+// These queries include punctuation absent from every field so no literal
+// alternative matches; these tests pin the fallback word-ranking rules.
 // A whole word comes before part of one, in each tier: the tile titled with
 // the word before the ones whose title only holds it, and a folder named by
 // it before one whose name holds it — each kept in the view's order, and the
@@ -95,7 +95,7 @@ func TestWholeWordsListBeforePartsOfWords(t *testing.T) {
 	add("/library/Gorsemoor/01 f.mp3", 600, "Brinewater")
 	titles := func(desc bool) []string {
 		var out []string
-		for _, it := range l.List(Query{Search: "GORSE", Sort: "mtime", Desc: desc}).Items {
+		for _, it := range l.List(Query{Search: "GORSE!", Sort: "mtime", Desc: desc}).Items {
 			out = append(out, it.Title)
 		}
 		return out
@@ -131,7 +131,7 @@ func TestReleasesFoundByATrackRankByIt(t *testing.T) {
 	l := libForWholeness(t)
 	names := func(desc bool) []string {
 		var out []string
-		for _, a := range l.SearchAlbums(AlbumQuery{Search: "GORSE", Sort: "name", Desc: desc}) {
+		for _, a := range l.SearchAlbums(AlbumQuery{Search: "GORSE!", Sort: "name", Desc: desc}) {
 			out = append(out, a.Name)
 		}
 		return out
@@ -152,7 +152,7 @@ func TestPerformersFoundByAReleaseRankByIt(t *testing.T) {
 	l := libForWholeness(t)
 	names := func(desc bool) []string {
 		var out []string
-		for _, a := range l.SearchArtists("GORSE", "name", desc, PathFilter{}) {
+		for _, a := range l.SearchArtists("GORSE!", "name", desc, PathFilter{}) {
 			out = append(out, a.Name)
 		}
 		return out
@@ -179,7 +179,7 @@ func TestShowsFoundByAnEpisodeRankByIt(t *testing.T) {
 		l.upsert(p, KindVideo, 10, time.Unix(1, 0), fileKey{}, false)
 	}
 	var names []string
-	for _, s := range l.SearchSeries("GORSE", "name", false, PathFilter{}) {
+	for _, s := range l.SearchSeries("GORSE!", "name", false, PathFilter{}) {
 		names = append(names, s.Name)
 	}
 	// Part of its name on the card first; then by an episode titled with the
@@ -215,7 +215,7 @@ func TestASearchListsWhatItNamesFirst(t *testing.T) {
 	l := libForRanking(t)
 	titles := func(desc bool) []string {
 		var out []string
-		for _, it := range l.List(Query{Search: "LEE SHORE", Sort: "mtime", Desc: desc}).Items {
+		for _, it := range l.List(Query{Search: "LEE SHORE!", Sort: "mtime", Desc: desc}).Items {
 			out = append(out, it.Title)
 		}
 		return out
@@ -235,7 +235,7 @@ func TestASearchListsWhatItNamesFirst(t *testing.T) {
 func TestAReleaseSearchListsWhatItNamesFirst(t *testing.T) {
 	l := libForRanking(t)
 	var names []string
-	for _, a := range l.SearchAlbums(AlbumQuery{Search: "LEE SHORE", Sort: "name"}) {
+	for _, a := range l.SearchAlbums(AlbumQuery{Search: "LEE SHORE!", Sort: "name"}) {
 		names = append(names, a.Name)
 	}
 	// By name, Live and Saltings would come before Windward.
@@ -249,7 +249,7 @@ func TestAReleaseSearchListsWhatItNamesFirst(t *testing.T) {
 func TestAPerformerSearchListsWhoItNamesFirst(t *testing.T) {
 	l := libForRanking(t)
 	var names []string
-	for _, a := range l.SearchArtists("LEE SHORE", "name", true, PathFilter{}) {
+	for _, a := range l.SearchArtists("LEE SHORE!", "name", true, PathFilter{}) {
 		names = append(names, a.Name)
 	}
 	if want := []string{"Lee Shore", "Tern Signal", "Pale Harrow", "Gorse Beacon"}; !slices.Equal(names, want) {
@@ -280,14 +280,14 @@ func TestAViewsOwnNameListsFirst(t *testing.T) {
 		t.Errorf("tracks %v, want %v", titles, want)
 	}
 	var releases []string
-	for _, a := range l.SearchAlbums(AlbumQuery{Search: "marram", Sort: "name", Desc: true}) {
+	for _, a := range l.SearchAlbums(AlbumQuery{Search: "marram!", Sort: "name", Desc: true}) {
 		releases = append(releases, a.Name)
 	}
 	if want := []string{"Marram Tide", "Tidelines", "Saltings"}; !slices.Equal(releases, want) {
 		t.Errorf("releases %v, want %v", releases, want)
 	}
 	var performers []string
-	for _, a := range l.SearchArtists("marr", "name", true, PathFilter{}) {
+	for _, a := range l.SearchArtists("marr!", "name", true, PathFilter{}) {
 		performers = append(performers, a.Name)
 	}
 	if want := []string{"Marram", "Tern Signal", "Pale Harrow"}; !slices.Equal(performers, want) {
