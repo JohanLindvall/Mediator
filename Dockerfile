@@ -6,7 +6,7 @@
 # image (web/dist, web/node_modules and web/src/types.gen.ts are dockerignored).
 
 # --- Go sources, shared by the gen / build / check stages -------------------
-FROM golang:1.26-alpine AS gosrc
+FROM golang:1.27-alpine AS gosrc
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -80,7 +80,7 @@ COPY --from=gen /types.gen.ts /web/src/types.gen.ts
 
 # --- runtime -------------------------------------------------------------------
 # ffmpeg supplies conversions, video thumbnails and media analysis.
-FROM alpine:3.24
+FROM alpine:3.25
 # intel-media-driver is what lets conversions run on the graphics hardware
 # rather than the processor, which is the difference between a 4K phone clip
 # playing and buffering for ever (see hwaccel.go). ffmpeg here is built with
