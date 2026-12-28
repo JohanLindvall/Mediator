@@ -55,11 +55,14 @@ Actions weekly. Minor and patch updates are grouped per ecosystem and each
 ecosystem permits at most two open version-update pull requests. Major
 updates remain separate. Review dependency changes and run the normal CI;
 the configuration does not enable automatic merging. Preserve intentional
-pins and replacements, including the RAR decoder fix documented in `go.mod`.
-Check Go and Node requirements in the guides when their build images change.
-The build uses Go 1.26 and Node 26, the frontend uses TypeScript 7 and Vite 8,
-and the runtime image uses Alpine 3.24. Concurrent npm updates share one
-lockfile; regenerate it from the combined package versions when merging them.
+pins and replacements. The upstream RAR decoder includes the window-boundary
+and multimedia fixes required by [archive extraction](archives.md); upgrades
+must retain both behaviors. Check Go and Node requirements in the guides
+when their build images change.
+The build pins Go 1.27.5 in both `go.mod` and the Docker image and uses
+Node 26. The frontend uses TypeScript 7.1 and Vite 8.4, and the runtime image
+uses Alpine 3.25. Concurrent npm updates share one lockfile; regenerate it
+from the combined package versions when merging them.
 TypeScript loads `vite/client` declarations for CSS imports and other assets.
 
 `.github/release.yml` groups generated release notes by breaking changes,

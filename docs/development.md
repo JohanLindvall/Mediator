@@ -5,8 +5,8 @@
 ## Build and test in Docker
 
 Install Git, Make and Docker with BuildKit. No local Go, Node or ffmpeg is
-needed for the standard workflow. The containers use Go 1.26 and Node 26;
-the frontend builds with TypeScript 7 and Vite 8:
+needed for the standard workflow. The containers use Go 1.27.5 and Node 26;
+the frontend builds with TypeScript 7.1 and Vite 8.4:
 
 ```sh
 git clone https://github.com/JohanLindvall/Mediator.git
@@ -68,7 +68,7 @@ API types, run `make generate` so the dev server sees the matching model.
 ## Native build
 
 Install the Go version used in the [Dockerfile](../Dockerfile) (currently
-1.26), Node 24+ and npm. Install `ffmpeg` and `ffprobe` for media features.
+1.27.5), Node 24+ and npm. Install `ffmpeg` and `ffprobe` for media features.
 Run from the repository root:
 
 ```sh

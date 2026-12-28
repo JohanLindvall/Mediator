@@ -25,10 +25,10 @@
     the next run and not offered. `serveStream` marks playback **before** the
     open, which is the unpacking.
   - **Native Go only, by the owner's rule** (no unrar or 7z): klauspost/compress
-    flate, rardecode. rardecode v2.4.1 truncates RAR 2.9 members whose LZ match
-    passes the window's end (`copyBytes` clamps); `go.mod` pins it plus the two
-    commits of nwaples/rardecode#69 — drop the `replace` once a release has
-    them.
+    flate, upstream rardecode v2.4.6. The decoder preserves the rest of an LZ
+    copy across its window boundary and treats RAR 2.0 multimedia deltas as
+    signed bytes. Both are required for valid members to extract completely
+    and pass their checksums; dependency upgrades must retain those fixes.
   - **Solid archives' members are reported and left out** (each read would
     unpack every earlier member). A compressed member is complete only if its
     last part says nothing follows and no volume is short (`packing.ended`,
