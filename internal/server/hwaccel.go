@@ -78,7 +78,11 @@ var videoEngines = []hwBackend{
 		devices: renderNodes,
 		input: func(dev string) []string {
 			return []string{
-				"-hwaccel", "vaapi", "-hwaccel_device", dev,
+				// The tone-map downloads frames to the processor and then
+				// uploads them again. Give that upload the decoder's device,
+				// just as the startup proof does for its generated frames.
+				"-init_hw_device", "vaapi=hw:" + dev, "-filter_hw_device", "hw",
+				"-hwaccel", "vaapi", "-hwaccel_device", "hw",
 				// The load-bearing half. Without it every frame is copied
 				// back to system memory for the filters, and the copying
 				// costs more than the hardware saved: the same clip measured
@@ -394,11 +398,9 @@ func hwProve(ffmpeg string, e *hwBackend, dev string) error {
 // it is where a driver refuses (a surface format it will not write, an
 // upload it will not take after a download).
 //
-// What it cannot prove is the real run's device selection: the proof names
-// the device for the filters, where a conversion leaves ffmpeg to take the
-// decoder's — measured to work on the engine this was written against. A
-// chain that failed there anyway fails the conversion, which hwRefused then
-// keeps off the hardware for that film.
+// The VAAPI conversion names the same device for decoder and filters as
+// this proof does. A decoder-created device alone does not give hwupload a
+// destination after the processor has tone-mapped its frames.
 func hwProveToneMap(ffmpeg string, e *hwBackend, dev string) error {
 	args, upload := hwProbeInput(e, dev)
 	// The generated frames are ten-bit, as a wide-colour decode's are — and

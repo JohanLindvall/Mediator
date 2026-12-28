@@ -73,6 +73,16 @@ the first segment (0.31 s vs 56 s for a whole file).
   decodes nothing). Codecs are probed before the frame-timing check, even on
   the first request: an H.264 picture is copied only where its reordering
   and presentation timestamps allow it ([conversion](conversion.md)).
+  **Only H.264 is copied into these MPEG-TS segments.** Apple requires
+  [fragmented MP4 for HEVC HLS](https://developer.apple.com/streaming/hls-authoring-specification-for-apple-devices.html);
+  a device decoding HEVC in an ordinary MP4
+  does not make HEVC in MPEG-TS playable. A request for `mode=audio` with
+  another video codec becomes a full H.264 conversion, with HDR tone-mapped
+  to SDR, before the session key, segment grid and master bandwidth are
+  chosen. This also keeps old cached HEVC-copy sessions out of new requests.
+  The player makes the same decision (`conversionForDelivery`) before
+  setting its conversion mode and decode watchdogs. Keeping original HEVC
+  quality on this route requires fragmented-MP4 packaging.
 - A finished playlist is relabelled VOD (ffmpeg leaves
   `#EXT-X-PLAYLIST-TYPE:EVENT`, read as live); EVENT stays while growing.
 - The master BANDWIDTH is the stream served, not the source

@@ -70,6 +70,7 @@ import {
   decodesHEVC,
   castAudioChoice,
   convertMode,
+  conversionForDelivery,
   opensDirectly,
   pictureRoute,
   plannedRoute,
@@ -1183,6 +1184,7 @@ class VideoOverlay {
     // A television is playing the file itself; what this element can or
     // cannot decode stopped being the question when the film left the page.
     if (this.closed || this.faulted || this.tv) return;
+    mode = conversionForDelivery(mode, this.item.vcodec, playsHLS());
     // Audio mode may still be escalated to a full conversion if the copied
     // video turns out to be undecodable too; nothing else re-enters.
     if (this.transcoding && !(this.tcMode === 'audio' && mode === 'full')) return;

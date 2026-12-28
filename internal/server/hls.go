@@ -489,6 +489,11 @@ func (s *Server) handleHLSStart(w http.ResponseWriter, r *http.Request) {
 	// leaves unknown codecs alone, including on a first request for HLS.
 	// The same probe supplies the captions and the table's film length.
 	it = s.probed(r.Context(), it)
+	// These segments are MPEG-TS. Apple requires fragmented MP4 for HEVC
+	// HLS, even when the device decodes HEVC in an ordinary MP4. Copy only
+	// H.264 here: other pictures use the compatible H.264/SDR conversion.
+	// Decide before choosing the session key, table and master bandwidth.
+	copyVideo = copyVideo && it.VCodec == "h264"
 	// A soundtrack-only conversion still copies the picture, so unsafe
 	// frame ordering or missing presentation times require a full conversion.
 	if copyVideo && s.mustReencode(r.Context(), it) {

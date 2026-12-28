@@ -20,8 +20,8 @@ to end. The
 spectrum is dimmed while it plays there — it draws what *this* page is
 playing, and this page is playing nothing. What plays is the
 file: no conversion, no re-encode, no browser in the path, so a 4K HEVC
-release plays in HDR on a set that can decode it, which no browser route
-can offer. It also works from a phone that is nowhere near either the
+release plays in HDR on a set that can decode it, independently of the
+browser's codec support. It also works from a phone that is nowhere near either the
 server or the television, since only the instructions come from the page.
 See [Playing to a television](deployment.md#playing-to-a-television).
 
@@ -85,6 +85,14 @@ original — a browser fetching such a stream on its own re-reads it from
 the start every time its buffer fills. While a rung is playing the
 browser's own AirPlay and cast buttons are away, since those hand a set a
 URL and this stream has none; a television over DLNA is still offered.
+
+*Original* means no requested bitrate ceiling; a format that needs conversion
+still converts. Safari's HLS route copies H.264 video, but converts HEVC and
+other video to H.264, with HDR brought down to SDR and width capped at 1920
+pixels. This avoids black video or a format error on iPhone and iPad: HEVC
+needs fragmented-MP4 HLS, while Mediator currently sends MPEG-TS segments.
+Native file playback and MP4 rewraps can keep the original HEVC picture where
+the device supports it.
 
 ## Hover a film and it moves
 

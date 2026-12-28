@@ -55,7 +55,10 @@ See [Development](#development).
 [Explore the feature guide](docs/features.md) for formats, controls and details.
 Browser and receiver codec support varies; Mediator copies compatible streams
 and converts when needed, including reordered video with missing presentation
-timestamps and interlaced video that claims to be progressive. The published Docker image is amd64 only. Native
+timestamps and interlaced video that claims to be progressive. Safari's HLS
+route converts HEVC to H.264/SDR for compatible playback on iPhone and iPad;
+see [playback quality](docs/features.md#a-bitrate-to-suit-the-connection).
+The published Docker image is amd64 only. Native
 builds can run without ffmpeg, with fewer playback and analysis capabilities.
 
 ## Docker
@@ -237,7 +240,7 @@ The server uses JSON for metadata and HTTP Range requests for media. The
 | `GET /api/item/{id}`                      | One item, with its metadata read first if it has not been |
 | `GET /api/remux/{id}?a=&mode=`            | The same streams in a container the browser opens, served as an ordinary seekable file, keeping soundtrack `a`; `mode=audio` copies the picture and converts the soundtrack instead; `mode=track` keeps the container; `mode=fields`/`fieldsaudio` deinterlaces an interlaced picture for a television (copying or converting the sound); 404 when copying would not help |
 | `GET /api/transcode/{id}?t=0[&mode=audio][&q=]` | Live fMP4 conversion from t seconds (`mode=audio` copies the video, and where t is a keyframe both streams begin on it; `q=` a rung of the bitrate ladder in kbit/s, which re-encodes under that ceiling whatever the mode); a conversion that produces nothing answers 503 where the file cannot be read, 500 where it can |
-| `GET /api/hls/{id}/index.m3u8?t=&mode=[&q=]` | The same conversion as HLS — what Safari plays: the whole film as a VOD playlist beginning at `t`, its segments made as they are asked for, one session per film, mode, soundtrack and rung; `X-Media-Timeline: film` says so, `session` that the older growing playlist from the seek is being served |
+| `GET /api/hls/{id}/index.m3u8?t=&mode=[&q=]` | The same conversion as HLS — what Safari plays: `mode=audio` copies only H.264, converting other video to H.264/SDR for MPEG-TS compatibility; the whole film as a VOD playlist beginning at `t`, its segments made as they are asked for, one session per film, effective mode, soundtrack and rung; `X-Media-Timeline: film` says so, `session` that the older growing playlist from the seek is being served |
 | `GET /api/convert/{id}?for=`              | How far a conversion has reached, while something is waiting on one; `for=cast` asks for a cast being prepared, which answers kind `subtitles` while a subtitle is read out of the file for it |
 | `GET /api/skip/{id}`                      | Where a video's intro and credits are, as found from the sound (`introStart`, `introEnd`, `outro` in seconds, the last counted back from the end); all nought where nothing has been found. Asking puts the episode's season at the front of the search |
 | `POST /api/delete/plan`                   | What deleting something would remove — `{kind: item\|album\|series\|season, id, season}` — worked out and nothing removed: the folders and files, counts, size, and a token. JSON body only; refused (403) for a face, a confined caller or `-lock` |

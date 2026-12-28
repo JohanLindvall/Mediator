@@ -178,9 +178,10 @@ export type PictureRoute = 'ok' | 'rewrap' | 'convert';
  * So the count is offered only where it means something, and null everywhere
  * else — which pictureRoute already reads as "this browser will not say", and
  * answers from the video's own width. What is given up is the black-picture
- * check on that path, and nothing else covers it: a stream iOS cannot decode
- * fails the whole presentation with an error instead, which the player acts
- * on by the shorter route.
+ * check on that path. Unsupported combinations must be kept off it before
+ * playback (conversionForDelivery): HEVC in MPEG-TS can leave a black
+ * picture with sound and no error. Where the element does report an error,
+ * the player acts on it directly.
  */
 export function framesReported(
   q: { totalVideoFrames: number } | null | undefined,
@@ -724,6 +725,18 @@ export function convertMode(
   const decodes = vcodec ? decodesVideo(vcodec, canPlay) : null;
   if (proven) return decodes === false ? 'full' : 'audio';
   return decodes === true ? 'audio' : 'full';
+}
+
+/** Match the conversion to its container before starting its watchdogs. */
+export function conversionForDelivery(
+  mode: 'full' | 'audio',
+  vcodec: string | undefined,
+  segmented: boolean,
+): 'full' | 'audio' {
+  // canPlayType for HEVC describes an MP4, not the MPEG-TS segments our
+  // HLS route writes. Match the server's guard before marking a picture
+  // as copied and arming the checks that could restart its conversion.
+  return segmented && vcodec !== 'h264' ? 'full' : mode;
 }
 
 /**

@@ -4,11 +4,13 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"math"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +18,100 @@ import (
 
 	"github.com/JohanLindvall/Mediator/internal/library"
 )
+
+// Generated ten-bit HEVC with PQ colour tags, for conversion tests.
+func writeHEVCHDR(t *testing.T, path string) {
+	t.Helper()
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	cmd := exec.Command(ffmpeg, "-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=6",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+		"-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
+		"-x265-params", "pools=1:frame-threads=1:keyint=25:min-keyint=25:scenecut=0:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc",
+		"-c:a", "aac", "-shortest", path)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg could not build an HEVC/HDR clip: %v: %s", err, out)
+	}
+}
+
+// Apple HLS requires HEVC in fragmented MP4. Our segments are MPEG-TS:
+// copying HEVC into them can play the soundtrack behind a black picture.
+// Exercise the first HLS request, without an item fetch to warm the codecs,
+// and inspect the media delivered, including HDR's conversion to SDR.
+func TestHLSConvertsHEVCForTransportStreams(t *testing.T) {
+	ffprobe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Skip("ffprobe not installed")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clip.mkv")
+	writeHEVCHDR(t, path)
+	ts, srv, _ := serverUnderTest(t, dir)
+	id := library.PathID(path)
+	res, err := http.Get(ts.URL + "/api/hls/" + id + "/index.m3u8?mode=audio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("playlist status %d: %s", res.StatusCode, body)
+	}
+	var segment string
+	for _, line := range strings.Split(string(body), "\n") {
+		if strings.HasSuffix(line, ".ts") {
+			segment = line
+			break
+		}
+	}
+	if segment == "" {
+		t.Fatalf("playlist names no transport stream: %s", body)
+	}
+	sess := srv.hls.byToken(strings.Split(segment, "/")[0])
+	if sess == nil {
+		t.Fatal("playlist names no live session")
+	}
+	if sess.item.VCodec != "hevc" || !sess.item.HDR {
+		t.Fatalf("the first HLS request read codec=%q HDR=%v, want HEVC/HDR", sess.item.VCodec, sess.item.HDR)
+	}
+	segURL, err := res.Request.URL.Parse(segment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(ffprobe, "-v", "error", "-show_entries",
+		"stream=codec_name,color_transfer,color_primaries,nb_read_frames", "-count_frames",
+		"-of", "json", segURL.String()).Output()
+	if err != nil {
+		t.Fatalf("probing the served segment: %v", err)
+	}
+	var probe struct {
+		Streams []struct {
+			Codec     string `json:"codec_name"`
+			Transfer  string `json:"color_transfer"`
+			Primaries string `json:"color_primaries"`
+			Frames    string `json:"nb_read_frames"`
+		} `json:"streams"`
+	}
+	if err := json.Unmarshal(out, &probe); err != nil {
+		t.Fatal(err)
+	}
+	if len(probe.Streams) != 2 {
+		t.Fatalf("want picture and soundtrack: %s", out)
+	}
+	v := probe.Streams[0]
+	if v.Codec != "h264" || v.Transfer != "bt709" || v.Primaries != "bt709" || v.Frames == "" || v.Frames == "0" || v.Frames == "N/A" {
+		t.Errorf("want decodable H.264/SDR in MPEG-TS, got: %s", out)
+	}
+	if probe.Streams[1].Codec != "aac" {
+		t.Errorf("want AAC soundtrack, got: %s", out)
+	}
+	if sess.copyVideo || sess.table == nil || !sess.table.grid {
+		t.Error("HEVC HLS must use the re-encode's session and segment grid")
+	}
+}
 
 // The whole reason this exists: Safari opens a media URL with a range request
 // and will not play a resource that cannot answer one. Every file here is an
@@ -27,7 +123,7 @@ func TestHLSServesAPlayablePlaylist(t *testing.T) {
 	// Matroska with H.264 and AAC: what Safari cannot open and what the
 	// conversion therefore has to rewrap, copying the picture.
 	writeMKV(t, filepath.Join(dir, "clip.mkv"), 6)
-	ts, _ := flagServer(t, dir)
+	ts, srv, _ := serverUnderTest(t, dir)
 	id := library.PathID(filepath.Join(dir, "clip.mkv"))
 
 	// Exactly as a player does it: follow to wherever the playlist really
@@ -59,6 +155,9 @@ func TestHLSServesAPlayablePlaylist(t *testing.T) {
 	}
 	if seg == "" {
 		t.Fatalf("playlist names no segment:\n%s", text)
+	}
+	if sess := srv.hls.byToken(strings.Split(seg, "/")[0]); sess == nil || !sess.copyVideo {
+		t.Fatal("compatible H.264 should still be copied")
 	}
 
 	// The segment is a real file, answers ranges, and says what it is. The

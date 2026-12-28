@@ -2,7 +2,20 @@
 
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { convertMode, plannedRoute } from './playback.ts';
+import { conversionForDelivery, convertMode, plannedRoute } from './playback.ts';
+
+test('a decodable HEVC picture still needs conversion for MPEG-TS HLS', () => {
+  const safari = (type: string): string => /avc1|hvc1/.test(type) ? 'probably' : '';
+  const requested = convertMode('hevc', safari, false);
+  assert.equal(requested, 'audio', 'the browser can decode HEVC in MP4');
+  assert.equal(conversionForDelivery(requested, 'hevc', true), 'full');
+  assert.equal(conversionForDelivery(requested, 'hevc', false), 'audio', 'the MP4 pipe can carry HEVC');
+  assert.equal(conversionForDelivery('audio', 'h264', true), 'audio', 'H.264 copies remain playable');
+  assert.equal(conversionForDelivery('full', 'h264', true), 'full', 'never undo a requested re-encode');
+  for (const codec of ['vp9', 'av1', undefined]) {
+    assert.equal(conversionForDelivery('audio', codec, true), 'full');
+  }
+});
 
 // Chrome: H.264, VP9 and AV1 answer; the old codecs have no type string at all.
 const chrome = (type: string): string =>

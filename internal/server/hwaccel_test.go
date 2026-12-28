@@ -3,11 +3,70 @@
 package server
 
 import (
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/JohanLindvall/Mediator/internal/library"
 )
+
+// After tone-mapping on the processor, hwupload needs an explicit device.
+// The startup proof already has one; a real hardware decode must use the
+// same device for its filters or every HDR conversion fails before a frame.
+func TestVAAPIDecoderAndFiltersShareDevice(t *testing.T) {
+	args := videoEngines[0].input("/dev/dri/renderD128")
+	value := func(flag string) string {
+		i := slices.Index(args, flag)
+		if i < 0 || i+1 == len(args) {
+			return ""
+		}
+		return args[i+1]
+	}
+	device := value("-filter_hw_device")
+	if device == "" || value("-hwaccel_device") != device || value("-init_hw_device") != "vaapi="+device+":/dev/dri/renderD128" {
+		t.Fatalf("decoder and upload filters need the same named VAAPI device: %v", args)
+	}
+}
+
+// Optional hardware integration: unlike the startup proof's generated
+// frames, these frames come from the production decoder arguments.
+func TestVAAPIToneMapsDecodedHDR(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	engine := &videoEngines[0]
+	dev := ""
+	for _, candidate := range renderNodes() {
+		if hwProveToneMap(ffmpeg, engine, candidate) == nil {
+			dev = candidate
+			break
+		}
+	}
+	if dev == "" {
+		t.Skip("no VAAPI device with tone-mapping support")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "clip.mkv")
+	writeHEVCHDR(t, path)
+	args := append(ffmpegBase(), engine.input(dev)...)
+	args = append(args, "-i", path, "-map", pictureMap, "-frames:v", "5", "-an")
+	args = append(args, engine.encode(dev, 320, quality{}, tonemapSoftware)...)
+	args = append(args, "-f", "mpegts", "pipe:1")
+	cmd := exec.Command(ffmpeg, args...)
+	var diagnostics strings.Builder
+	cmd.Stderr = &diagnostics
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("tone-mapping decoded HDR: %v: %s", err, diagnostics.String())
+	}
+	// An encoder reporting success with no picture is not a working path.
+	if len(out) < 188 || out[0] != 0x47 {
+		t.Fatalf("no transport stream produced: %d bytes", len(out))
+	}
+}
 
 // Which pictures go to the hardware. The list is short on purpose: a codec
 // the video engine cannot decode fails silently and completely — a DivX file

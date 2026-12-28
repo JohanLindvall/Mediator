@@ -57,6 +57,11 @@
   - `hwProveToneMap` proves the tone-map splice at startup (the base proof
     strips `-vf`); on failure the engine still serves, wide-colour films keep
     their colour, and a warning is logged.
+    VAAPI names one device for both the decoder (`-hwaccel_device`) and
+    filters (`-filter_hw_device`), in production as well as the proof:
+    after the processor tone-maps a downloaded frame, `hwupload` needs an
+    explicit destination. The optional hardware integration test exercises
+    decoded HEVC/HDR frames through those production arguments.
   - `haveFilter` memoises only success (one transient failure must not disable
     tone-mapping for good) and reads `ffmpeg -filters` with **nothing held**,
     or a slow binary or hung mount stalls every HDR plan, again and again since
@@ -91,10 +96,16 @@
     off `getVideoPlaybackQuality`), but on the **segmented path iOS decodes
     outside the page** and reports zero for a healthy stream, which would
     escalate a copy into a stalling re-encode. It is `null` there
-    (`pictureRoute` judges by width); an undecodable stream there errors.
+    (`pictureRoute` judges by width). Unsupported codec/container pairs are
+    rejected before playback: HEVC in MPEG-TS can play sound behind a black
+    picture without an element error.
   - Audio mode escalates to full on an undecoded picture **or an element
     error** (with the picture copied, the error is the picture's) — never
     writing HLS off for the pipe those browsers cannot play.
+    For HLS, `conversionForDelivery` requests full conversion up front for
+    every picture except H.264: the server's MPEG-TS segments cannot carry
+    HEVC for Apple playback. The handler enforces the same rule after
+    probing, before choosing its session and table ([hls](hls.md)).
 - **A re-encode keeps the source's timing** (`-fps_mode vfr` in
   `planConversion`): with no declared rate, ffmpeg's constant-rate default takes
   the container's time base — 1000 fps for a millisecond ASF — duplicating
